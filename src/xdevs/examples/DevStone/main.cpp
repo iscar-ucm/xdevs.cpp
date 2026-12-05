@@ -8,6 +8,7 @@
 #include <chrono>
 #include "../../core/util/Constants.h"
 #include "../../core/simulation/Coordinator.h"
+#include "../../core/simulation/parallel/CoordinatorParallel.h"
 #include "DevStoneGenerator.h"
 #include "DevStoneCoupledLI.h"
 #include "DevStoneCoupledHI.h"
@@ -22,7 +23,8 @@
 const char* bench_names[]={"LI", "HI", "HO", "HOmod"};
 
 void usage(char* name) {
-  fprintf(stderr, "Usage: %s <-w width> <-d depth> [-m max_events=1] <-b {HI | HO | HOmod }>\nwith w>=2, d>=2, m>=1\n", name);
+  fprintf(stderr, "Usage: %s <-w width> <-d depth> [-m max_events=1] <-b {LI | HI | HO | HOmod }> [-t threads=1] [-i int_delay=0] [-e ext_delay=0]\n"
+          "with w>=2, d>=2, m>=1, t>=0 (1: sequential coordinator, 0: one thread per core), delays in seconds\n", name);
 }
 
 int get_gamma_i(int i, int width) {
@@ -122,11 +124,12 @@ int main(int argc, char *argv[]) {
   struct rusage resources;
   int benchmark = -1;
   int width = -1, depth = -1;
+  int numThreads = 1;
   int opt;
 	
   // TODO
   // Evaluate parameteres: benchmark, width and depth
-  while ((opt = getopt(argc, argv, "w:d:b:m:")) != -1) {
+  while ((opt = getopt(argc, argv, "w:d:b:m:t:i:e:")) != -1) {
     switch (opt) {
     case 'w':
       width = atoi(optarg);
@@ -151,13 +154,22 @@ int main(int argc, char *argv[]) {
     case 'm':
       maxEvents = atoi(optarg);
       break;
+    case 't':
+      numThreads = atoi(optarg);
+      break;
+    case 'i':
+      intDelayTime = atof(optarg);
+      break;
+    case 'e':
+      extDelayTime = atof(optarg);
+      break;
     default: /* '?' */
       usage(argv[0]);
       exit(EXIT_FAILURE);
     }
   }
   
-  if ((width < 2) || (depth < 2) || (maxEvents < 1)) {
+  if ((width < 2) || (depth < 2) || (maxEvents < 1) || (benchmark < 0) || (numThreads < 0)) {
     usage(argv[0]);
     exit(EXIT_FAILURE);
   }
@@ -201,16 +213,24 @@ int main(int argc, char *argv[]) {
 
   //struct timespec ts_start1, ts_start2, ts_end;
   //	time_t start = clock();
-  Coordinator coordinator(&framework);
-  coordinator.initialize();
+  Coordinator* coordinator = 0;
+  if (numThreads == 1) {
+    coordinator = new Coordinator(&framework);
+  } else {
+    CoordinatorParallel* parallel = new CoordinatorParallel(&framework, numThreads);
+    numThreads = parallel->getNumberOfThreads();
+    coordinator = parallel;
+  }
+  coordinator->initialize();
   
   auto ts_end_engine_setup = std::chrono::steady_clock::now();
   
-  coordinator.simulate(std::numeric_limits<double>::infinity());
+  coordinator->simulate(std::numeric_limits<double>::infinity());
 
   auto ts_end_simulation = std::chrono::steady_clock::now();
   
-  coordinator.exit();
+  coordinator->exit();
+  delete coordinator;
   delete coupledStone;
   //	time_t end = clock();
   //	double time = (double)(end-start)/CLOCKS_PER_SEC;
@@ -231,6 +251,7 @@ int main(int argc, char *argv[]) {
   std::cout << "Depth: " << depth << std::endl;
   std::cout << "IntDelayTime: " << intDelayTime << std::endl;
   std::cout << "ExtDelatTime: " << extDelayTime << std::endl;
+  std::cout << "Threads: " << numThreads << std::endl;
   std::cout << "Num delta_int: " << DevStoneAtomic::NUM_DELT_INTS << ", [" << compute_internal_transitions(benchmark, maxEvents, width, depth) << "]" << std::endl;
   std::cout << "Num delta_ext: " << DevStoneAtomic::NUM_DELT_EXTS << ", [" << compute_external_transitions(benchmark, maxEvents, width, depth)  << "]" << std::endl;
   std::cout << "Num event_ext: " << DevStoneAtomic::NUM_EVENT_EXTS << ", [" << compute_total_events(benchmark, maxEvents, width, depth) << "]" << std::endl;

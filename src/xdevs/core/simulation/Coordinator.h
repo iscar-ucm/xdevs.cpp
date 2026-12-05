@@ -33,6 +33,7 @@ class Coordinator : public AbstractSimulator {
 protected:
 	Coupled* model;
 	std::list<AbstractSimulator*> simulators;
+	SimulationClock* ownedClock; // Clock created (and deleted) by this coordinator, if any
 
   // TODO: RulesEvaluator rulesEval;
 

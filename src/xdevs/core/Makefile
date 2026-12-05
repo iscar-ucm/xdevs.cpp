@@ -1,6 +1,6 @@
 VERSION = 1.1.0
 CC = g++
-CFLAGS = -std=c++11 -Wall -O3
+CFLAGS = -std=c++11 -Wall -O3 -pthread
 
 XDEVS_SRC = $(shell find . -type f -name '*.cpp')
 XDEVS_OBJS = $(XDEVS_SRC:.cpp=.o)

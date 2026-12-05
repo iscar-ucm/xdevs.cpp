@@ -1,9 +1,9 @@
 #include "DevStoneAtomic.h"
 #include <iostream>
 
-long DevStoneAtomic::NUM_DELT_INTS(0);
-long DevStoneAtomic::NUM_DELT_EXTS(0);
-long DevStoneAtomic::NUM_EVENT_EXTS(0);
+std::atomic<long> DevStoneAtomic::NUM_DELT_INTS(0);
+std::atomic<long> DevStoneAtomic::NUM_DELT_EXTS(0);
+std::atomic<long> DevStoneAtomic::NUM_EVENT_EXTS(0);
 
 DevStoneAtomic::DevStoneAtomic(const std::string& name, double preparationTime, double intDelayTime, double extDelayTime)
 	: Atomic(name),

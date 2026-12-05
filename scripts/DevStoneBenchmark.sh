@@ -1,64 +1,69 @@
 #!/bin/bash
+#
+# Usage: DevStoneBenchmark.sh <LI|HI|HO|HOmod> <PLATFORM> [THREADS]
+#   THREADS: comma- or space-separated list of thread counts, e.g. "1,2,4,8,16"
+#            (1: sequential coordinator, 0: one thread per core). Default: "1".
+# Optional environment variables: WORKDIR, EXEC, INT_DELAY, EXT_DELAY, NUM_TRIALS.
+#
+# Results (one line per run, ';'-separated):
+#   trial;maxEvents;threads;width;depth;numDeltInts;numDeltExts;numEventExts;simulationTime(s);memory(KiB)
 
 SIMULATOR="xDEVS++"
-WORKDIR="/home/jlrisco/${SIMULATOR}"
-#WORKDIR="."
+WORKDIR="${WORKDIR:-/home/jlrisco/${SIMULATOR}}"
+EXEC="${EXEC:-${WORKDIR}/DevStone}"
 
 benchmarkName=$1
 PLATFORM=$2
+THREADS="$(echo "${3:-1}" | tr ',' ' ')"
 
-preparationTime="0.0"
-generatorPeriod="1"
-intDelayTime="0.0"
-extDelayTime="0.0"
-flatten="false"
-numTrials=10
+maxEvents=1
+intDelayTime="${INT_DELAY:-0.0}"
+extDelayTime="${EXT_DELAY:-0.0}"
+numTrials="${NUM_TRIALS:-10}"
 
 loggerPath="${WORKDIR}/${SIMULATOR}.${benchmarkName}.${PLATFORM}.log"
 errorPath="${WORKDIR}/${SIMULATOR}.${benchmarkName}.${PLATFORM}.txt"
 resultsPath="${WORKDIR}/${SIMULATOR}.${benchmarkName}.${PLATFORM}.results"
 
-if [ -f $errorPath ]; then
-	rm $errorPath
-fi
-if [ -f $resultsPath ]; then
-	rm $resultsPath
-fi
+rm -f "$errorPath" "$resultsPath"
 
-step=100	
+step=100
 if [ "$benchmarkName" == "LI" ] ; then
 	maxWidth=1502;
-	maxDepth=1501;
+	maxDepth=1502;
 elif [ "$benchmarkName" == "HI" ] || [ "$benchmarkName" == "HO" ] ; then
 	maxWidth=1102;
-	maxDepth=1101;
+	maxDepth=1102;
 else
 	maxWidth=10;
 	maxDepth=10;
 	step=1;
 fi
 
+# Extracts the value of a "Key: value" line from the simulator output
+getValue() {
+	grep "^$1" "$loggerPath" | head -1 | cut -d ':' -f 2 | cut -d ',' -f 1 | tr -d '[:space:]'
+}
 
 for numTrial in $(seq 1 $numTrials)
 do
-    for width in $(seq 2 $step $maxWidth)
+	for threads in $THREADS
 	do
-		for depth in $(seq 1 $step $maxDepth)
+		for width in $(seq 2 $step $maxWidth)
 		do
-			if [ -f $loggerPath ]; then
-				rm $loggerPath
-			fi
-			/usr/bin/time -v $WORKDIR/DevStone -b $benchmarkName -w $width -d $depth -m 1 >> $loggerPath 2>> $errorPath				
-			dnt=$(tail -1 ${loggerPath} | cut -d ',' -f 19 | tr -d '[[:space:]]')
-			dxt=$(tail -1 ${loggerPath} | cut -d ',' -f 22 | tr -d '[[:space:]]')
-			nev=$(tail -1 ${loggerPath} | cut -d ',' -f 25 | tr -d '[[:space:]]')
-			tim=$(tail -1 ${loggerPath} | cut -d ',' -f 29 | tr -d '[[:space:]]')
-			mem=$(tail -1 ${loggerPath} | cut -d ',' -f 32 | tr -d '[[:space:]]') 
-			#mem=$(cat ${errorPath} | grep "Maximum resident" | cut -d ' ' -f 6)
-			echo "${numTrial};1;${width};${depth};${dnt};${dxt};${nev};${tim};${mem}"
-			echo "${numTrial};1;${width};${depth};${dnt};${dxt};${nev};${tim};${mem}" >> $resultsPath					
+			for depth in $(seq 2 $step $maxDepth)
+			do
+				/usr/bin/time -v "$EXEC" -b $benchmarkName -w $width -d $depth -m $maxEvents \
+					-t $threads -i $intDelayTime -e $extDelayTime > "$loggerPath" 2>> "$errorPath"
+				dnt=$(getValue "Num delta_int")
+				dxt=$(getValue "Num delta_ext")
+				nev=$(getValue "Num event_ext")
+				tim=$(getValue "Simulation time")
+				mem=$(getValue "MEMORY")
+				line="${numTrial};${maxEvents};${threads};${width};${depth};${dnt};${dxt};${nev};${tim};${mem}"
+				echo "$line"
+				echo "$line" >> "$resultsPath"
+			done
 		done
 	done
 done
-
-

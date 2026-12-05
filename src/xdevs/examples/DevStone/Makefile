@@ -1,5 +1,5 @@
 CC = g++
-CFLAGS = -std=c++11 -g -Wall -O3
+CFLAGS = -std=c++11 -g -Wall -O3 -pthread
 
 XDEVS_SRC = $(shell find ../../core -type f -name '*.cpp')
 XDEVS_OBJ = $(XDEVS_SRC:.cpp=.o)

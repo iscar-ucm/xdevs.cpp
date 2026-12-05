@@ -7,7 +7,7 @@
 
 #include "Coordinator.h"
 
-Coordinator::Coordinator(SimulationClock* clock, Coupled* model, std::string rulesFilePath = "") : AbstractSimulator(clock) {
+Coordinator::Coordinator(SimulationClock* clock, Coupled* model, std::string rulesFilePath = "") : AbstractSimulator(clock), ownedClock(nullptr) {
 	this->model = model;
 	// Build hierarchy
 	std::list<Component*> components = model->getComponents();
@@ -26,14 +26,19 @@ Coordinator::Coordinator(SimulationClock* clock, Coupled* model, std::string rul
 	// TODO: if(rulesFilePath != "") rulesEval.parseRules(rulesFilePath, model);
 }
 
-Coordinator::Coordinator(Coupled* model) : Coordinator(new SimulationClock(), model) {}
+Coordinator::Coordinator(Coupled* model) : Coordinator(new SimulationClock(), model) {
+	ownedClock = clock;
+}
 
-Coordinator::Coordinator(Coupled* model, std::string rulesFilePath) : Coordinator(new SimulationClock(), model, rulesFilePath) {}
+Coordinator::Coordinator(Coupled* model, std::string rulesFilePath) : Coordinator(new SimulationClock(), model, rulesFilePath) {
+	ownedClock = clock;
+}
 
 Coordinator::~Coordinator() {
 	for(auto simulator : simulators) {
 		delete simulator;
 	}
+	delete ownedClock;
 }
 
 void Coordinator::initialize() {
